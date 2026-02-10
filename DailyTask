@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RickWanna.REPORT | 問題報修系統</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #121212; --card-bg: #1e1e1e; --text-main: #e0e0e0;
+            --text-muted: #a0a0a0; --accent: #00e5ff; --border: #333;
+            --success: #00ff9d; --danger: #ff4d4d; --modal-overlay: rgba(0, 0, 0, 0.85);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: var(--bg-color); color: var(--text-main); display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+        .container { width: 100%; max-width: 800px; margin-top: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+        h1 { font-size: 1.5rem; color: var(--accent); letter-spacing: 1px; }
+        .icon-btn { background: none; border: 1px solid var(--border); color: var(--text-main); padding: 8px 12px; border-radius: 4px; cursor: pointer; margin-left: 8px; font-size: 1.2rem; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab { flex: 1; padding: 12px; background: var(--card-bg); border: 1px solid var(--border); color: var(--text-muted); text-align: center; cursor: pointer; border-radius: 4px; }
+        .tab.active { border-color: var(--accent); color: var(--accent); background: rgba(0, 229, 255, 0.05); font-weight: bold; }
+        .view-section { display: none; animation: fadeIn 0.4s ease; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .card { background: var(--card-bg); padding: 25px; border-radius: 8px; border: 1px solid var(--border); }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: var(--accent); font-size: 0.9rem; }
+        input, select, textarea { width: 100%; background: #2a2a2a; border: 1px solid var(--border); color: white; padding: 12px; border-radius: 4px; font-size: 1rem; }
+        button.primary-btn { width: 100%; padding: 14px; background: var(--accent); color: #000; border: none; border-radius: 4px; font-weight: bold; font-size: 1rem; cursor: pointer; }
+        button.primary-btn:hover { box-shadow: 0 0 15px rgba(0, 229, 255, 0.4); }
+        .issue-card { background: var(--card-bg); border: 1px solid var(--border); border-left: 4px solid var(--danger); padding: 15px; margin-bottom: 15px; border-radius: 4px; }
+        .issue-header { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted); margin-bottom: 8px; }
+        .issue-project { color: var(--accent); border: 1px solid var(--accent); padding: 2px 6px; border-radius: 3px; font-size: 0.75rem; }
+        .issue-desc { font-size: 1rem; line-height: 1.5; margin-bottom: 15px; white-space: pre-wrap; }
+        .issue-actions { display: flex; justify-content: space-between; align-items: center; }
+        .resolve-btn { background: transparent; border: 1px solid var(--success); color: var(--success); padding: 5px 12px; border-radius: 3px; cursor: pointer; font-size: 0.9rem; }
+        .img-link { color: var(--accent); text-decoration: none; font-size: 0.9rem; border-bottom: 1px dashed var(--accent); }
+        .empty-state { text-align: center; padding: 40px; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 8px; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--modal-overlay); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+        .modal { background: var(--card-bg); border: 1px solid var(--border); width: 90%; max-width: 500px; border-radius: 8px; padding: 25px; transform: scale(0.9); transition: transform 0.3s; }
+        .modal-overlay.open .modal { transform: scale(1); }
+        .modal-footer { margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px; }
+        .secondary-btn { background: transparent; border: 1px solid var(--text-muted); color: var(--text-main); padding: 8px 16px; border-radius: 4px; cursor: pointer; }
+        .loading-spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: var(--accent); animation: spin 1s infinite; vertical-align: middle; margin-right: 10px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* 圖片預覽區 */
+        #imgPreview { margin-top: 10px; max-width: 100%; border-radius: 4px; display: none; border: 1px solid var(--border); }
+        .file-upload-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; }
+        .file-upload-wrapper input[type=file] { font-size: 100px; position: absolute; left: 0; top: 0; opacity: 0; }
+        .btn-upload { border: 1px dashed var(--text-muted); color: var(--text-muted); background: #2a2a2a; padding: 12px; width: 100%; text-align: center; border-radius: 4px; cursor: pointer; display: block; }
+        .btn-upload:hover { border-color: var(--accent); color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header class="header">
+            <h1><span style="color:white;">RickWanna</span>.REPORT</h1>
+            <button class="icon-btn" onclick="app.refreshData()" title="重新整理">↻</button>
+        </header>
+
+        <div class="tabs">
+            <div class="tab active" onclick="ui.switchTab('report')" id="tab-report">問題回報</div>
+            <div class="tab" onclick="ui.switchTab('dashboard')" id="tab-dashboard">未完成列表</div>
+        </div>
+
+        <div id="view-report" class="view-section active">
+            <div class="card">
+                <form id="issueForm">
+                    <div class="form-group">
+                        <label>選擇專案</label>
+                        <select id="projectSelect" required>
+                            <option value="" disabled selected>讀取中...</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>問題描述</label>
+                        <textarea id="issueDesc" rows="5" placeholder="請詳細描述遇到的錯誤..." required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>上傳圖片 (選填)</label>
+                        <label for="fileInput" class="btn-upload" id="uploadLabel">
+                            📷 點擊選擇圖片
+                        </label>
+                        <input type="file" id="fileInput" accept="image/*" onchange="app.handleFileSelect(event)" style="display:none;">
+                        <img id="imgPreview" alt="預覽圖片">
+                    </div>
+
+                    <button type="button" class="primary-btn" id="submitBtn" onclick="app.submitIssue()">提交問題</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="view-dashboard" class="view-section">
+            <div id="dashboard-list">
+                <div class="empty-state">載入中...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resolveModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-title" style="color:var(--accent);margin-bottom:15px;">完成問題</div>
+            <div class="modal-body">
+                <input type="hidden" id="resolveId">
+                <div class="form-group">
+                    <label>完成時間</label>
+                    <input type="text" id="resolveTime">
+                </div>
+                <div class="form-group">
+                    <label>備註 / 處理方式</label>
+                    <textarea id="resolveRemark" rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary-btn" onclick="ui.closeModal('resolveModal')">取消</button>
+                <button class="primary-btn" onclick="app.confirmResolve()">確認完成</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="alertModal" class="modal-overlay">
+        <div class="modal" style="max-width: 400px; text-align: center;">
+            <h3 id="alertTitle" style="color:var(--accent);margin-bottom:10px;">提示</h3>
+            <p id="alertMessage" style="margin-bottom: 20px; color:var(--text-main);"></p>
+            <button class="primary-btn" onclick="ui.closeModal('alertModal')">確定</button>
+        </div>
+    </div>
+
+    <script>
+        const ui = {
+            openModal: (id) => document.getElementById(id).classList.add('open'),
+            closeModal: (id) => document.getElementById(id).classList.remove('open'),
+            switchTab: (tabName) => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+                document.getElementById(`tab-${tabName}`).classList.add('active');
+                document.getElementById(`view-${tabName}`).classList.add('active');
+                if (tabName === 'dashboard') app.loadDashboard();
+            },
+            alert: (title, msg) => {
+                document.getElementById('alertTitle').innerText = title;
+                document.getElementById('alertMessage').innerText = msg;
+                ui.openModal('alertModal');
+            },
+            showLoading: (btnId) => {
+                const btn = document.getElementById(btnId);
+                btn.dataset.originalText = btn.innerText;
+                btn.innerHTML = `<span class="loading-spinner"></span> 處理中...`;
+                btn.disabled = true;
+            },
+            hideLoading: (btnId) => {
+                const btn = document.getElementById(btnId);
+                btn.innerText = btn.dataset.originalText || "送出";
+                btn.disabled = false;
+            }
+        };
+
+        const app = {
+            currentImageBase64: null, // 暫存處理好的圖片字串
+
+            init: () => {
+                app.fetchInitData();
+            },
+
+            fetchInitData: () => {
+                if (typeof google === 'undefined') return;
+                google.script.run
+                    .withSuccessHandler((result) => {
+                        const select = document.getElementById('projectSelect');
+                        if (result.projects && result.projects.length > 0) {
+                            select.innerHTML = '<option value="" disabled selected>請選擇專案</option>';
+                            result.projects.forEach(p => {
+                                const opt = document.createElement('option');
+                                opt.value = p; opt.innerText = p; select.appendChild(opt);
+                            });
+                        }
+                    })
+                    .apiGetInitData();
+            },
+
+            // 圖片處理邏輯 (壓縮並轉 Base64)
+            handleFileSelect: (event) => {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                document.getElementById('uploadLabel').innerText = "處理中...";
+                
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        // 建立 Canvas 進行壓縮
+                        const canvas = document.createElement('canvas');
+                        const ctx = canvas.getContext('2d');
+                        
+                        // 設定最大寬度
+                        const MAX_WIDTH = 1000;
+                        let width = img.width;
+                        let height = img.height;
+
+                        if (width > MAX_WIDTH) {
+                            height *= MAX_WIDTH / width;
+                            width = MAX_WIDTH;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        // 轉為 Base64 (JPEG 格式, 品質 0.7)
+                        app.currentImageBase64 = canvas.toDataURL('image/jpeg', 0.7);
+                        
+                        // 顯示預覽
+                        const preview = document.getElementById('imgPreview');
+                        preview.src = app.currentImageBase64;
+                        preview.style.display = 'block';
+                        document.getElementById('uploadLabel').innerText = "📷 已選擇 (點擊更換)";
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            },
+
+            submitIssue: () => {
+                ui.showLoading('submitBtn');
+
+                const data = {
+                    project: document.getElementById('projectSelect').value,
+                    desc: document.getElementById('issueDesc').value,
+                    image: app.currentImageBase64 // 加入圖片資料
+                };
+
+                if (!data.project || !data.desc) {
+                    ui.alert("提示", "請選擇專案並填寫描述");
+                    ui.hideLoading('submitBtn');
+                    return;
+                }
+
+                google.script.run
+                    .withSuccessHandler((res) => {
+                        ui.alert("成功", "問題與圖片已回報！");
+                        document.getElementById('issueForm').reset();
+                        document.getElementById('imgPreview').style.display = 'none';
+                        document.getElementById('uploadLabel').innerText = "📷 點擊選擇圖片";
+                        app.currentImageBase64 = null;
+                        ui.hideLoading('submitBtn');
+                    })
+                    .withFailureHandler((err) => {
+                        ui.alert("錯誤", "提交失敗：" + err);
+                        ui.hideLoading('submitBtn');
+                    })
+                    .apiSubmitIssue(data);
+            },
+
+            refreshData: () => {
+                app.fetchInitData();
+                if(document.getElementById('view-dashboard').classList.contains('active')){
+                    app.loadDashboard();
+                } else {
+                    ui.alert("重新整理", "資料已更新");
+                }
+            },
+
+            loadDashboard: () => {
+                const list = document.getElementById('dashboard-list');
+                list.innerHTML = '<div class="empty-state"><span class="loading-spinner"></span> 載入中...</div>';
+
+                google.script.run
+                    .withSuccessHandler((result) => {
+                        const issues = result.issues;
+                        if (!issues || issues.length === 0) {
+                            list.innerHTML = '<div class="empty-state">目前沒有未完成的問題 🎉</div>';
+                            return;
+                        }
+                        let html = '';
+                        issues.forEach(issue => {
+                            // 判斷有無圖片
+                            let imgBtn = '';
+                            if (issue.imgUrl) {
+                                imgBtn = `<a href="${issue.imgUrl}" target="_blank" class="img-link">🖼️ 查看圖片</a>`;
+                            }
+
+                            html += `
+                            <div class="issue-card">
+                                <div class="issue-header">
+                                    <span>${issue.time}</span>
+                                    <span class="issue-project">${issue.project}</span>
+                                </div>
+                                <div class="issue-desc">${issue.desc}</div>
+                                <div class="issue-actions">
+                                    ${imgBtn}
+                                    <button class="resolve-btn" onclick="app.openResolveModal('${issue.id}')">✓ 標記完成</button>
+                                </div>
+                            </div>`;
+                        });
+                        list.innerHTML = html;
+                    })
+                    .withFailureHandler((err) => {
+                        list.innerHTML = `<div class="empty-state" style="color:var(--danger)">載入失敗</div>`;
+                    })
+                    .apiGetInitData();
+            },
+
+            openResolveModal: (id) => {
+                document.getElementById('resolveId').value = id;
+                document.getElementById('resolveTime').value = new Date().toLocaleString('zh-TW', { hour12: false });
+                document.getElementById('resolveRemark').value = "";
+                ui.openModal('resolveModal');
+            },
+
+            confirmResolve: () => {
+                const id = document.getElementById('resolveId').value;
+                const manualTime = document.getElementById('resolveTime').value;
+                const remark = document.getElementById('resolveRemark').value;
+
+                google.script.run
+                    .withSuccessHandler(() => {
+                        ui.closeModal('resolveModal');
+                        app.loadDashboard();
+                        ui.alert("已完成", "案件已結案");
+                    })
+                    .apiResolveIssue({ id, manualTime, remark });
+            }
+        };
+
+        window.addEventListener('load', app.init);
+    </script>
+</body>
+</html>
